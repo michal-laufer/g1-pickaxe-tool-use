@@ -73,7 +73,7 @@ The working method was to let the assistant move fast and never trust a result w
 - **Every change is evaluated before it is kept.** Ten "posture" rewards that made the motion look right also nearly doubled the body tracking error (4.5 → 8.6 cm) without making the grip safer. Measurement caught that, not the eye (decision log, section 3).
 - **Check that a new term fires.** Four terms in the log turned out to be dead on arrival; checking this is now routine.
 - **Reverts are recorded, not hidden.** The log keeps failed runs on purpose.
-- **This repository was extracted from my working fork with the assistant and then verified against it.** The normalized environment config matches the trained one term by term (only cosmetic fields differ). The compiled robot and tool models match array by array. The tests in [`tests/`](tests) pin the reward count and the tool mass.
+- **This repository was extracted from my working fork with the assistant and then verified against it.** The normalized environment config matches the trained one term by term; the only differences are removed fields of switched-off experiments and the asset loader function. The compiled robot and tool models match array by array. The tests in [`tests/`](tests) pin the reward count and the tool mass.
 
 ## What is not included
 
