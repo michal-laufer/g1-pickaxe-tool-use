@@ -130,6 +130,9 @@ tests/
 
 The order of the reward terms matters: some reward functions also update strike and swing state that later terms read. The `reward_terms()` docstring explains this.
 
-## Credits
+## License
 
-G1 robot model and meshes via mjlab; Dex3 hand meshes from Unitree's `unitree_ros`. Built on mjlab and rsl_rl.
+Code: [Apache License 2.0](LICENSE). Parts of `command.py` are adapted from mjlab (Apache-2.0); see [NOTICE](NOTICE).
+Robot assets in `src/g1_pickaxe/assets/`: Unitree Robotics, [BSD 3-Clause](src/g1_pickaxe/assets/LICENSE).
+
+Built on [mjlab](https://github.com/mujocolab/mjlab), MuJoCo / MuJoCo Warp and [rsl_rl](https://github.com/leggedrobotics/rsl_rl).

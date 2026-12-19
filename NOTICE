@@ -1,0 +1,13 @@
+g1-pickaxe-tool-use
+Copyright 2026 Michał Laufer
+
+This project is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Portions of src/g1_pickaxe/command.py (CyclicMotionCommand._resample_command and
+CyclicMotionCommand._update_command) are adapted from mjlab
+(https://github.com/mujocolab/mjlab, commit 033ae22), Copyright 2025 The mjlab
+Developers, licensed under the Apache License, Version 2.0. The changes are marked
+in the code.
+
+src/g1_pickaxe/assets/ contains robot model files from Unitree Robotics, licensed
+under the BSD 3-Clause License; see src/g1_pickaxe/assets/LICENSE.
