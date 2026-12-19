@@ -2,7 +2,7 @@
 
 A Unitree G1 with Dex3 hands swings a free-body pickaxe in a cyclic digging motion (mjlab / MuJoCo Warp, PPO, 4,800 parallel environments). This file records what was tried, what broke, why, and what changed, in order. Failed attempts and reverts are kept on purpose.
 
-Implementation and most numerical diagnosis were done with an AI coding assistant. Task design, reward targets, and the accept-or-revert call on every run are mine.
+Most of the code was written with an AI coding assistant, which also ran the measurements I asked for. The decisions are mine: the task design, the rewards, and the accept-or-revert call on every run.
 
 **How runs are scored (from 30 Nov on).** Deterministic policy, 1,000 episodes of 10 s, start frame drawn uniformly from the cycle.
 - *Success:* the episode reaches 10 s and neither hand loses contact with the handle for more than 10 steps in a row.

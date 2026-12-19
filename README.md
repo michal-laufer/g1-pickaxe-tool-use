@@ -63,9 +63,9 @@ Other open points are listed at the end of [`docs/decisions.md`](docs/decisions.
 
 ## How this was built (AI-assisted)
 
-I built this with an AI coding assistant (Claude Code). Most of the implementation and the numerical diagnosis were done with it. These were mine:
+I built this with an AI coding assistant (Claude Code). It wrote most of the code and ran the measurements I asked for. The decisions were mine:
 
-- the task design and what each reward should express;
+- the task design, what each reward should express and how strongly;
 - the motion judgment (my background is motion capture and animation editing);
 - the stop criteria of the mass ladder;
 - the accept-or-revert call on every run.
