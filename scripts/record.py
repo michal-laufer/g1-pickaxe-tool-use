@@ -30,12 +30,14 @@ def main() -> None:
   p.add_argument("out", type=Path)
   p.add_argument("--motion-file", required=True)
   p.add_argument("--steps", type=int, default=1000)
+  p.add_argument("--seed", type=int, default=None)
   a = p.parse_args()
   assert torch.cuda.is_available(), "CUDA torch required (uv sync --extra cu130)"
   a.out.mkdir(parents=True, exist_ok=True)
 
   cfg = pickaxe_env_cfg(play=True, motion_file=a.motion_file)
   cfg.scene.num_envs = 1
+  cfg.seed = a.seed
   agent = pickaxe_ppo_runner_cfg()
   env = RslRlVecEnvWrapper(
     ManagerBasedRlEnv(cfg=cfg, device="cuda:0"), clip_actions=agent.clip_actions

@@ -19,6 +19,8 @@ Checkpoint 22472, 1,000 deterministic episodes of 10 s, pickaxe 2.0 kg ([`script
 
 ¹ Pushes ±0.25 m/s, observation noise, reset noise. Both modes keep the startup randomization (centre of mass, encoder bias, foot friction 0.3–1.2, pickaxe friction 0.3–1.6).
 
+Re-run through this package (same checkpoint, same seed): 99.7% nominal, 98.6% with perturbations. Repeated runs move by a few episodes because GPU contact simulation is not bitwise deterministic: a second run of the original code with the same seed gave 99.3%. Two runs of the same code drift apart as fast as the original and this package do.
+
 From one 20 s rollout: 9/9 strikes land pick-first, with no handle contact before them, at 9.7–10.3 m/s.
 
 Training: 22,472 PPO iterations, ~2.6B environment steps, ~88 h on an RTX 4060 Laptop (8 GB), 4,800 parallel environments. The pickaxe mass went from 0.715 kg to 2.0 kg over the project.
