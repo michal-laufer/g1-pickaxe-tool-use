@@ -80,6 +80,7 @@ The working method was to let the assistant move fast and never trust a result w
 ## What is not included
 
 - **The reference motion.** It comes from an animation project made for a client and is not mine to publish, so no FBX, BVH, retarget or `.npz` of it is here. To train or evaluate you need your own reference: a cyclic motion at 50 Hz for this robot (29 joints, 30 bodies) in the `.npz` format written by mjlab's `csv_to_npz.py` (`fps`, `joint_pos`, `joint_vel`, `body_pos_w`, `body_quat_w`, `body_lin_vel_w`, `body_ang_vel_w`). The rewards assume a pickaxe swing with the strike near reference frames 100–10; another motion needs those frame windows changed.
+- **The trained policy.** Checkpoint 22472 was trained on that reference motion, so its weights are not published either. The results above come from it; the video and the 3D replay on the project page show it running.
 - **The exact training history.** The final policy is the end of 150 resumed runs. Rewards were added and the tool mass raised along the way (decision log). This repository contains the final task; training it from scratch with one command is a new experiment, not a replay of that history.
 
 ## Quick start
