@@ -600,6 +600,8 @@ def reward_terms() -> dict[str, RewardTermCfg]:
       },
     ),
     # Left hand back along the body on the backswing (metres, a few frames only).
+    # Term names keep the frames they were created with (they are the training log
+    # keys); the windows were moved later. The params below are what was trained.
     "left_hand_back_close_f60": RewardTermCfg(
       func=rewards.body_back_and_close,
       weight=300.0,
@@ -689,7 +691,8 @@ def reward_terms() -> dict[str, RewardTermCfg]:
       params={"command_name": "motion", "frame_start": 90, "frame_end": 105},
     ),
     # Strike along the world +Y axis (reference rotated, see decisions, section 9):
-    # handle and wrists on the axis, wrists inside the right knee, pick tip ahead of
+    # handle ends on the strike line, wrists near the crossing line along world X and
+    # closer to it than the right knee, right wrist inside the knee, pick tip ahead of
     # the pelvis. Metres beyond a margin, in frames around the strike.
     "handle_arrow_off": RewardTermCfg(
       func=rewards.handle_ends_arrow_off,
@@ -772,6 +775,7 @@ def reward_terms() -> dict[str, RewardTermCfg]:
     # Left hand slides along the handle: toward the head on the backswing, back
     # to the knob before the strike. Linear ramps give a gradient from far away;
     # the bonuses sharpen the target; the last term stops it overshooting.
+    # As above, the _fNN suffixes are the original windows, the params the trained ones.
     "left_grip_head_end_f45_75": RewardTermCfg(
       func=rewards.left_grip_ramp,
       weight=800.0,

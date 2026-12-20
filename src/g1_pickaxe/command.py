@@ -7,7 +7,6 @@ closure, grip positions along the handle)."""
 from __future__ import annotations
 
 import math
-import os
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -43,8 +42,8 @@ HEAD_X_IN_LEFT_WRIST = (0.935, -0.292, -0.201)
 # Extra roll of the head about the handle axis applied on top of HEAD_X_IN_LEFT_WRIST
 # (degrees, right-handed about the left->right grip direction).
 # -45 came from a sweep over the roll angle (best share of strikes in front of the
-# robot x pick verticality). MJLAB_PICKAXE_ROLL overrides it, e.g. for a preview.
-HEAD_ROLL_DEG = float(os.environ.get("MJLAB_PICKAXE_ROLL", "-45.0"))
+# robot x pick verticality).
+HEAD_ROLL_DEG = -45.0
 
 
 class CyclicMotionCommand(MotionCommand):
@@ -248,13 +247,14 @@ class PickaxeMotionCommand(CyclicMotionCommand):
     super().reset_to_frame(env_ids, frame)
     self.place_pickaxe(env_ids)
 
-  # Fixed x-line: world +X through the starting pelvis of the reference (frame 96),
-  # the line the strike is aimed along.
+  # Origin of the strike arrow: the reference pelvis at frame 96 (within 1 cm of
+  # frame 40, where episodes start).
+  # The arrow points along world +Y (the strike direction after RotY); the "x-axis"
+  # terms use the line along world X through the same point.
   XLINE_ORIGIN = (-6.755, -1.099)
 
   def xline_origin_xy(self) -> torch.Tensor:
-    """(N, 2) x-line origin per env: XLINE_ORIGIN shifted by the env origin and the
-    reference cycle offset, like the reference body positions."""
+    """(N, 2) arrow origin per env: XLINE_ORIGIN shifted by the env origin."""
     off = self._env.scene.env_origins[:, :2]
     return off + torch.tensor(self.XLINE_ORIGIN, device=self.device)
 
@@ -299,10 +299,11 @@ class PickaxeMotionCommand(CyclicMotionCommand):
     roll = math.radians(HEAD_ROLL_DEG)
     x = math.cos(roll) * x + math.sin(roll) * torch.cross(z, x, dim=-1)
     y = torch.cross(z, x, dim=-1)
-    # Shift the center so the trimmed ends stay where the untrimmed ones were.
-    c = 0.5 * (pl + pr) + 0.5 * (PICKAXE_TRIM_L - PICKAXE_TRIM_R) * z
     if self.cfg.right_grip_from_end is not None:
       c = pr - (PICKAXE_HANDLE_HALF_LEN - self.cfg.right_grip_from_end) * z
+    else:
+      # Shift the center so the trimmed ends stay where the untrimmed ones were.
+      c = 0.5 * (pl + pr) + 0.5 * (PICKAXE_TRIM_L - PICKAXE_TRIM_R) * z
     return c, quat_from_matrix(torch.stack([x, y, z], dim=-1))
 
   def _point_state(self, local: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -415,11 +416,6 @@ class PickaxeMotionCommandCfg(CyclicMotionCommandCfg):
   # At reset: None = the handle centered between the grips (trim-shifted); a value =
   # the pickaxe placed so the right grip center is this far (m) from the knob end.
   right_grip_from_end: float | None = None
-  # Reference pickaxe (loop / world orientation rewards) without the twist about the
-  # handle: True = handle axis from the reference grips, pickaxe y axis = world +X
-  # projected off the handle. Derived from the reference left wrist, the reference
-  # pickaxe turned ~180 deg about the handle and back every loop.
-  ref_pickaxe_no_twist: bool = False
 
   def build(self, env: ManagerBasedRlEnv) -> PickaxeMotionCommand:
     return PickaxeMotionCommand(self, env)

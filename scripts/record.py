@@ -30,7 +30,7 @@ def main() -> None:
   p.add_argument("out", type=Path)
   p.add_argument("--motion-file", required=True)
   p.add_argument("--steps", type=int, default=1000)
-  p.add_argument("--seed", type=int, default=None)
+  p.add_argument("--seed", type=int, default=0)
   a = p.parse_args()
   assert torch.cuda.is_available(), "CUDA torch required (uv sync --extra cu130)"
   a.out.mkdir(parents=True, exist_ok=True)

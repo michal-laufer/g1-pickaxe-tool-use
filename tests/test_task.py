@@ -1,5 +1,6 @@
 """Fast checks that need no GPU and run no simulation: configs build, assets
-compile with plain MuJoCo, and the task matches the evaluated checkpoint."""
+compile with plain MuJoCo, and the reward count and tool mass match the evaluated
+checkpoint's task."""
 
 import mujoco
 import pytest

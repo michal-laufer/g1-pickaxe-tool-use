@@ -13,7 +13,6 @@ from mjlab.utils.lab_api.math import (
   quat_apply_inverse,
   quat_conjugate,
   quat_error_magnitude,
-  quat_from_matrix,
   quat_mul,
 )
 
@@ -573,20 +572,14 @@ def left_grip_along_handle(
   threshold: float,
   frame_start: int,
   frame_end: int,
-  head_end_offset: float | None = None,
-  right_offset: float | None = None,
+  head_end_offset: float,
 ) -> torch.Tensor:
   """In reference frames frame_start..frame_end, while the left grip center is within
   `threshold` (m) of the handle axis: exp(-(s - target)^2/std^2), s = left grip center
-  along the handle. target = head_end_offset (m) from the head end, or right_offset (m)
-  from the right grip center towards the head. 0 otherwise."""
+  along the handle, target = head_end_offset (m) from the head end. 0 otherwise."""
   cmd: PickaxeMotionCommand = env.command_manager.get_term(command_name)
-  sl, dl, sr = _left_grip_s(cmd)
-  if head_end_offset is not None:
-    target = torch.full_like(sl, -PICKAXE_HANDLE_HALF_LEN + head_end_offset)
-  else:
-    assert right_offset is not None
-    target = sr - right_offset
+  sl, dl, _ = _left_grip_s(cmd)
+  target = torch.full_like(sl, -PICKAXE_HANDLE_HALF_LEN + head_end_offset)
   r = torch.exp(-(sl - target).square() / std**2)
   return _in_frames(cmd, torch.where(dl < threshold, r, 0.0), frame_start, frame_end)
 
@@ -745,18 +738,14 @@ def wrist_distance_target(
   window: int,
   target: float,
   std: float,
-  closer_ok: bool = False,
 ) -> torch.Tensor:
   """exp(-(d - target)^2/std^2) in the reference frames within `window` of `frame`
-  (cyclic), d = wrist distance (m); 0 elsewhere. With `closer_ok`, d <= target gives
-  the full 1.0 (closer is never worse)."""
+  (cyclic), d = wrist distance (m); 0 elsewhere."""
   cmd: PickaxeMotionCommand = env.command_manager.get_term(command_name)
   total = cmd.motion.time_step_total
   dt = (cmd.time_steps - frame).abs()
   dt = torch.minimum(dt, total - dt)  # cyclic motion
   err = wrist_distance(env, command_name) - target
-  if closer_ok:
-    err = err.clamp(min=0.0)
   return torch.where(dt <= window, torch.exp(-err.square() / std**2), 0.0)
 
 
@@ -824,20 +813,15 @@ def handle_bottom_in_frames(
   return torch.where(_frame_window(cmd, frame, window), low, 0.0)
 
 
-HEAD_CENTER_TORSO = (0.0, 0.0, 0.43)  # head_collision sphere (r 6 cm) in torso_link
-
 HEAD_RADIUS = 0.06
 
 
 def _rel_head_torso(cmd: PickaxeMotionCommand, p: torch.Tensor) -> torch.Tensor:
   """(N, 3) world point `p` relative to the robot head centre, in the torso_link
   frame (x forward, y left, z up)."""
-  t = list(cmd.robot.body_names).index("torso_link")
-  tq = cmd.robot.data.body_link_quat_w[:, t]
-  tp = cmd.robot.data.body_link_pos_w[:, t]
-  hc = tp + quat_apply(
-    tq, torch.tensor(HEAD_CENTER_TORSO, device=cmd.device).expand_as(tp)
-  )
+  tq = cmd.robot.data.body_link_quat_w[:, cmd._torso]
+  tp = cmd.robot.data.body_link_pos_w[:, cmd._torso]
+  hc = tp + quat_apply(tq, cmd._robot_head_local.expand_as(tp))
   return quat_apply_inverse(tq, p - hc)
 
 
@@ -1076,16 +1060,6 @@ def _ref_world(cmd: PickaxeMotionCommand, frame: int | None):
   return pos, quat
 
 
-def _no_twist_quat(z: torch.Tensor) -> torch.Tensor:
-  """Pickaxe quat with handle axis z (N, 3) and y = world +X projected off z."""
-  xw = torch.zeros_like(z)
-  xw[:, 0] = 1.0
-  y = xw - (xw * z).sum(-1, keepdim=True) * z
-  y = y / y.norm(dim=-1, keepdim=True).clamp(min=1e-6)
-  x = torch.cross(y, z, dim=-1)
-  return quat_from_matrix(torch.stack([x, y, z], dim=-1))
-
-
 def _ref_pickaxe(cmd: PickaxeMotionCommand, frame: int | None):
   """Reference pickaxe pose at `frame` (placed from the reference wrists) and the
   reference left / right grip positions s along its handle."""
@@ -1095,8 +1069,6 @@ def _ref_pickaxe(cmd: PickaxeMotionCommand, frame: int | None):
   c, q = cmd.pickaxe_pose_from_wrists(pos[:, li], quat[:, li], pos[:, ri], quat[:, ri])
   n = cmd.num_envs
   z = quat_apply(q, torch.tensor([0.0, 0.0, 1.0], device=cmd.device).expand(n, 3))
-  if cmd.cfg.ref_pickaxe_no_twist:
-    q = _no_twist_quat(z)
   pl = pos[:, li] + quat_apply(quat[:, li], cmd._grip_l.expand(n, 3))
   pr = pos[:, ri] + quat_apply(quat[:, ri], cmd._grip_r.expand(n, 3))
   return c, q, ((pl - c) * z).sum(-1), ((pr - c) * z).sum(-1)
@@ -1286,9 +1258,10 @@ def pickaxe_strike_speed_clean(
   frame_start: int | None = None,
   frame_end: int | None = None,
 ) -> torch.Tensor:
-  """pickaxe_strike_speed, but 0 for a strike if any other pickaxe part (handle, knob,
-  eye, chisel) touched the ground while the pick was off it before this strike, or
-  touches it at the strike step, so a handle-first hit earns nothing."""
+  """At a strike: the pick speed (m/s, clipped at max_speed), divided by the step dt
+  so it survives the manager's dt scaling. 0 for a strike if any other pickaxe part
+  (handle, knob, eye, chisel) touched the ground while the pick was off it before
+  this strike, or touches it at the strike step, so a handle-first hit earns nothing."""
   cmd = _strike_cmd(env, command_name, sensor_name, min_free_steps)
   pick: ContactSensor = env.scene[sensor_name]
   assert pick.data.found is not None

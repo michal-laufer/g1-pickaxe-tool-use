@@ -9,3 +9,10 @@ outputs/
 *.bvh
 .ruff_cache/
 .pytest_cache/
+# trained weights, exports and recordings (the reference motion and policy are not published)
+*.pt
+*.onnx
+*.csv
+*.mjb
+*.glb
+out/

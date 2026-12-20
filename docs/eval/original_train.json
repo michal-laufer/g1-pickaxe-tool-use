@@ -1,0 +1,60 @@
+{
+  "ckpt": "model_22472.pt",
+  "task": "Mjlab-Tracking-Flat-Unitree-G1-Dig-Dex3-Pickaxe-RotY-Loop",
+  "mode": "train",
+  "drop": [],
+  "n": 1000,
+  "seed": 0,
+  "steps_per_episode": 500,
+  "success_rate": 0.985,
+  "success_rate_geom": 0.986,
+  "survived_rate": 0.986,
+  "pickaxe_lost_rate": 0.001,
+  "pickaxe_lost_geom_rate": 0.0,
+  "fall_rate": 0.0,
+  "terminations": {
+    "anchor_pos": 0,
+    "anchor_ori": 0,
+    "ee_body_pos": 14,
+    "pickaxe_lost": 0
+  },
+  "held_frac_of_10s": 0.9944500923156738,
+  "held_frac_of_alive": 0.9979026913642883,
+  "main_strikes_per_cycle": 1.0588831901550293,
+  "strike_handle_sagittal": 0.9750242829322815,
+  "strike_head_down": 0.9526842832565308,
+  "strike_side_deg": 2.2478113174438477,
+  "strike_head_deg": 4.258403301239014,
+  "strike_band_out_cm": [
+    0.0,
+    0.0,
+    0.01,
+    0.0,
+    0.01
+  ],
+  "strike_band_inside": 0.9945750452079566,
+  "strike_wrist_long_out_cm": [
+    0.0,
+    4.74
+  ],
+  "strike_wrist_long_inside": 0.18565400843881857,
+  "strike_wrist_knee_out_cm": [
+    0.66,
+    0.0
+  ],
+  "strike_wrist_knee_inside": 0.8105284307815953,
+  "strike_knee_dev_deg": 30.76504465457866,
+  "other_part_ground_frac": 0.0001539999939268455,
+  "mean_episode_steps": 498.2250061035156,
+  "error_body_pos_m": 0.115412138402462,
+  "error_joint_pos_rad": 2.5623486042022705,
+  "error_anchor_pos_m": 0.15167221426963806,
+  "head_az_p99": 130.3475341796875,
+  "head_az_max": 507.9170227050781,
+  "explode_1e3": 0,
+  "explode_1e5": 0,
+  "stochastic": false,
+  "all_eps_head_az_max": 507.9170227050781,
+  "all_eps_explode_1e3": 0,
+  "all_eps_explode_1e5": 0
+}

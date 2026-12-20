@@ -3,13 +3,9 @@
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
 
 import mujoco
 from mjlab.entity import EntityCfg
-
-if TYPE_CHECKING:
-  pass
 
 # Handle: a 0.9 m stick trimmed by 3 cm at the head end and 6 cm at the knob end,
 # 35 mm across (the minor axis of a real 42 x 35 mm pick handle).
@@ -40,7 +36,6 @@ _OVAL = " ".join(
 # friction 0.02 m (about the handle radius), sliding friction 1.0.
 # Knob at the right-hand end (the handle used to slide out of the right hand): r 2.5 cm vs
 # handle 1.75 cm, 2 cm long, 20 g taken from the handle so the total mass is unchanged.
-# The right grip sits 14-31 cm from the end over the cycle.
 PICKAXE_XML = f"""
 <mujoco model="pickaxe">
   <asset>
@@ -66,21 +61,19 @@ PICKAXE_XML = f"""
 """
 
 
-def _pickaxe_spec(priority: int, mass_scale: float = 1.0) -> mujoco.MjSpec:
+def _pickaxe_spec(mass_scale: float = 1.0) -> mujoco.MjSpec:
   spec = mujoco.MjSpec.from_string(PICKAXE_XML)
   for g in spec.geoms:
-    g.priority = priority
     # Every geom scaled alike: CoM unchanged, inertia (from geom masses) scales too.
     g.mass *= mass_scale
   return spec
 
 
-def get_pickaxe_cfg(priority: int = 0, mass_scale: float = 1.0) -> EntityCfg:
-  """priority 1 (V2): MuJoCo then takes the pickaxe's condim and friction for its
-  contacts instead of the element-wise max with the other geom, so friction
-  randomisation of the pickaxe takes effect (hand geoms keep the default 1.0).
-  Nominal values are unchanged: max(1.0, 1.0) = 1.0, condim 6 either way."""
+def get_pickaxe_cfg(mass_scale: float = 1.0) -> EntityCfg:
+  """Geom contact priority stays at the default 0, so MuJoCo uses the element-wise
+  max of the two geoms' friction: with the hands at 1.0, randomizing the pickaxe
+  friction over 0.3-1.6 is effectively 1.0-1.6 (decision log, section 4)."""
   return EntityCfg(
-    spec_fn=lambda: _pickaxe_spec(priority, mass_scale),
+    spec_fn=lambda: _pickaxe_spec(mass_scale),
     init_state=EntityCfg.InitialStateCfg(pos=(0.0, 0.0, 3.0)),
   )

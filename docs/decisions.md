@@ -4,11 +4,13 @@ A Unitree G1 with Dex3 hands swings a free-body pickaxe in a cyclic digging moti
 
 Most of the code was written with an AI coding assistant, which also ran the measurements I asked for. The decisions are mine: the task design, the rewards, and the accept-or-revert call on every run.
 
-**How runs are scored (from 30 Nov on).** Deterministic policy, 1,000 episodes of 10 s, start frame drawn uniformly from the cycle.
+**How runs are scored (from 30 Nov on).** Deterministic policy, 1,000 episodes of 10 s, start frame drawn uniformly from the cycle. Two success rules are reported side by side (section 4):
 - *Success:* the episode reaches 10 s and neither hand loses contact with the handle for more than 10 steps in a row.
-- *Geometric success* (looser): the episode reaches 10 s with each grip staying within 5 cm of the handle axis.
+- *Geometric success:* the episode reaches 10 s with each grip staying within 5 cm of the handle axis.
 
-Checkpoints from before 30 Nov were scored later with the same script. The final checkpoint (section 12) is scored from the fixed training start frame instead, so its numbers are not directly comparable with the ones above.
+In the final evaluation the two differ by at most one episode in 1,000 (`docs/eval/`).
+
+Checkpoints from before 30 Nov were scored later with the evaluation script of that time (random start frames, mass randomization). The final checkpoint (section 12) is scored from the fixed training start frame instead, so its numbers are not directly comparable with the ones above.
 
 ---
 
@@ -17,7 +19,7 @@ Checkpoints from before 30 Nov were scored later with the same script. The final
 - **Hands.** Dex3 three-finger hands. The 14 finger joints are held at a fixed grip pose and are not policy actions.
 - **Grip pose.** Solved by optimization: every finger segment touches a 35 mm cylinder without penetrating it. Remaining gaps: palm 2.3 mm, index 3.9 mm, the rest under 1 mm. The 35 mm is the minor axis of a real pick handle (42 × 35 mm oval).
 - **Model bug.** The Dex3 geometry in the robot file was offset 4–13 cm from the URDF. It was rebuilt from URDF forward kinematics and checked to 0.0 mm.
-- **Reference motion.** A digging cycle from one of my own earlier animation projects (106 frames, 50 Hz). It is kept as the *ideal* human motion, even though it is not consistent with a rigid handle: the hands are 0.20–0.49 m apart and the grips are not coaxial. The policy has to find the physically feasible version. I chose not to "fix" the reference.
+- **Reference motion.** A digging cycle, keyframe animation from one of my earlier animation projects, a fragment of the *Terror: Endless Night* trailer (106 frames, 50 Hz). It is kept as the *ideal* human motion, even though it is not consistent with a rigid handle around the strike (measured in section 13). The policy has to find the physically feasible version. I chose not to "fix" the reference.
 - **Pickaxe.** A free body, placed in the hands at every reset. The policy does not observe it (blind actor).
 
 ## 2. Making it hold the tool (8–10 Oct) → checkpoint 12000
@@ -27,31 +29,31 @@ Checkpoints from before 30 Nov were scored later with the same script. The final
 - **Head mass** reduced in steps, from 1 kg to 0.52 kg.
 - **Pickaxe rolled inside the fixed grip** → oval handle (semi-axes 17.5 × 13 mm, like an axe handle) and torsional/rolling friction on the handle (condim 6).
 - **Handle slid out of the right hand** → a 2.5 cm knob at the right-hand end, with total mass unchanged.
-- Result at 12000: **89.5% success** (geometric 98.4%), 0.98 strikes per cycle, body position error 4.5 cm.
+- Result at 12000: **89.5% success** (geometric 98.4%), 0.98 strikes per cycle (random start frames, so not comparable with the per-window count of section 13), body position error 4.5 cm.
 
 ## 3. Posture patches (2–3 Nov) → checkpoint 16192
 
-- Ten reward patches added one by one to make the swing look like the reference: wrist spacing, wrist pitch, right wrist roll, left wrist yaw, right arm, left hand back, pelvis position, handle over the head, strike window.
+- Reward patches added one by one to make the swing look like the reference: wrist spacing, wrist pitch, right wrist roll, left wrist yaw, right arm, left hand back, pelvis position, handle over the head, strike window.
 - 16192 is the checkpoint shown in the first portfolio video.
 - **Measured afterwards:**
   - holding barely changed: success 89.5% → 91.7%, geometric 98.4% → 95.6%;
   - tracking got clearly worse: body position error 4.5 → 8.6 cm.
 
-  The patches pulled the motion away from the reference without making the tool any safer in the hands. Since then, every change gets evaluated before it is kept.
+  The patches pulled the body away from the reference without making the tool any safer in the hands. They stayed in the task anyway: the swing looked right, and a worse number is acceptable when the robot works around it and the result is more correct visually and as a task. What changed is that every change is now measured before the decision, so the cost is known.
 
 ## 4. Audit against the literature (30 Nov)
 
 Principle for this round: fix the training method, not the visual defects.
 
 - **Blind actor.** Checked against published humanoid–object work. OmniRetarget also trains an object-blind policy, so the actor stays blind. The critic now receives the pickaxe pose and velocity (asymmetric actor-critic, as in Pro-HOI).
-- **Evaluation script added** (now `scripts/evaluate.py`).
+- **Evaluation script added** (an earlier version of `scripts/evaluate.py`).
   - A contact-based "tool lost" metric gave false losses: 10.4% against 1.4% for a geometric check.
-  - Both the termination and the success definition switched to the geometric criterion.
+  - The termination switched to the geometric criterion (it is still the task's `pickaxe_lost`), and from then on the evaluation reports both rules.
 - **New environment (V2):**
   - pickaxe mass ×0.5–2, centre of mass ±8 cm, friction 0.3–1.6 (ranges from Pro-HOI);
   - termination when the grip is more than 5 cm off the handle for more than 10 steps.
 - **Fine-tune instead of retrain.** Training continues from 16192 instead of a new ~20 h run.
-- **16192 in V2 survived only 56.8%.** Ablation (removing one randomization at a time) showed friction randomization combined with a high contact priority on the pickaxe was the main cause: up to 1.9·10⁴ m/s² tool accelerations and a NaN critic loss. The priority was removed. Flagged: as a result, effective friction is 1.0–1.6, narrower than the published 0.3–1.6.
+- **16192 in V2 survived only 56.8%.** Ablation (removing one randomization at a time) showed friction randomization combined with a high contact priority on the pickaxe was the main cause: up to 1.9·10⁴ m/s² tool accelerations and a NaN critic loss. Without the priority, survival rose to 81.8%; without friction randomization, to 94.1%. The priority was removed. The 74.6% for 16192 further down is its success rate in V2 without the priority, from a separate evaluation of the same setting (survival 82.1% there). Flagged: as a result, effective friction is 1.0–1.6, narrower than the published 0.3–1.6.
 - **The fine-tune broke at first:** value loss reached 3183 and episodes were ~25 steps long, because the critic was new. Added a 100-iteration critic warm-up. The actor then broke under a fresh optimizer at lr 1e-3, so the optimizer state and learning rate are now restored from the checkpoint.
 
 ## 5. Strike quality (30 Nov – 3 Dec)
@@ -66,7 +68,7 @@ Principle for this round: fix the training method, not the visual defects.
   - Success fell 81.2% → 55.5%, and contact loss rose to 42% while the grip stayed geometrically near the handle.
   - Likely exploit: the grip reward checked distance, not contact, so the hand could hover. Not verified per hand.
   - The elbow penalty never fired: by its definition the elbow was never behind the shoulder, so it was a dead term.
-- **3 Dec: stronger leg tracking, plus apex height thresholds** (penalty below 1.635 m, reward above 1.8 m) → 19000, 81.9%. The next step (19400, more hand and height reward) looked wrong in the video (pickaxe, hands and grip), so I **reverted to 19000**.
+- **3 Dec: stronger leg tracking, plus apex height thresholds** (penalty below 1.635 m, reward above 1.8 m; in the final task the reward starts at 1.5 m) → 19000, 81.9%. The next step (19400, more hand and height reward) looked wrong in the video (pickaxe, hands and grip), so I **reverted to 19000**.
 
 ## 6. Higher, straighter swing (6–7 Dec)
 
@@ -113,7 +115,7 @@ Goal: the left hand slides toward the head on the backswing and back to the end 
 
 ## 10. A clean loop instead of a one-off swing (16–17 Dec)
 
-- **Every episode starts at reference frame 40 and runs two loops.** At the end of each loop the robot and the pickaxe are compared with the start frame: six loop-closure rewards (body positions, orientations, joints, pickaxe position, pickaxe orientation, grips).
+- **Every episode starts at reference frame 40 and runs two loops.** At the end of each loop the robot and the pickaxe are compared with the start frame: six loop-closure rewards (body positions, orientations, joints, pickaxe position, pickaxe orientation, grips). The final task also has two wider kernels for the pickaxe position and orientation (eight in total).
 - **World-frame tracking** for feet, pelvis, torso and pickaxe orientation, on top of the usual anchor-relative tracking.
 - **Tremor.** The loop exposed high-frequency shaking that the single swing had hidden:
   - penalties on changes of pelvis, torso and wrist angular velocity;
@@ -125,7 +127,9 @@ Goal: the left hand slides toward the head on the backswing and back to the end 
 
 ## 11. Mass ladder to 2 kg (17 Dec)
 
-- **Mass randomization switched off**; instead the pickaxe gets heavier every round, from the latest checkpoint. Each round stops on its own when the robot degrades: a reset in the render, pelvis or torso tremor above 2× the baseline, or episodes shorter than 85% of full length.
+- **+10% first** (after checkpoint 21189): 0.822 → 0.904 kg, every geom alike, with the ×0.5–2 mass randomization still on top.
+- **Then the ladder:** the pickaxe gets heavier every round, from the latest checkpoint (round 1 of v1 = 0.904 × 1.03 = 0.93 kg). Each round stops on its own when the robot degrades: a reset in the render, pelvis or torso tremor above 2× the baseline, or episodes shorter than 85% of full length.
+- **Mass randomization switched off** after v1 stopped (checkpoint 21783); v2, v3 and the final polish train one fixed mass per round.
 
 | Series | Step | Range | Outcome |
 |---|---|---|---|
@@ -137,23 +141,76 @@ Goal: the left hand slides toward the head on the backswing and back to the end 
   - a reward for a constant grip (pickaxe angle in the right hand as at the start);
   - a penalty for the handle touching the ground;
   - no strike reward for a strike preceded by handle contact.
-- **Final polish at exactly 2.0 kg, 200 iterations → checkpoint 22472.**
+- **Final polish at exactly 2.0 kg, 200 iterations → checkpoint 22472.** I stopped here because the render looked right: grip, swing height, strike line and loop. The evaluations in sections 12 and 13 came after this decision.
 
 ## 12. Final evaluation (19 Dec)
 
-`scripts/evaluate.py`, 1,000 deterministic 10 s episodes, all starting at the training start frame (40), pickaxe 2.0 kg.
+The evaluation script of my working fork (raw outputs: `docs/eval/original_*.json`), 1,000 deterministic 10 s episodes, all starting at the training start frame (40), pickaxe 2.0 kg.
 
-| | Nominal (no pushes, no noise) | Training perturbations (pushes ±0.25 m/s, observation and reset noise) |
+| | Nominal (no pushes, no observation noise) | Training perturbations (pushes ±0.25 m/s, observation noise, root pose and velocity noise at reset) |
 |---|---|---|
 | Success | 99.5% | 98.5% |
-| Falls | 0 | 0 |
+| Falls (floor contact before any termination) | 0 | 0 |
 | Tool lost | 0 | 1 (contact rule) |
-| Early terminations (end-effector off reference) | 5 | 14 |
+| Terminations (`ee_body_pos`: a wrist or an ankle 25 cm off the reference height) | 5 | 14 |
 | Strike side angle | 1.8° | 2.3° |
 
-In both modes, startup randomization stays on (centre of mass, encoder bias, foot friction 0.3–1.2, pickaxe friction 0.3–1.6), so the 1,000 episodes differ.
+In both modes, the ±0.1 rad joint noise at reset and the startup randomization stay on (torso centre of mass, encoder bias, foot friction 0.3–1.2, pickaxe friction sampled 0.3–1.6, effectively 1.0–1.6, see section 4), so the 1,000 episodes differ.
 
-One 20 s rollout (1,000 steps, ~9 loops) for what the table does not show: 0 resets, 9/9 strikes pick-first with no earlier handle contact, pick speed 9.7–10.3 m/s at contact.
+A single 20 s rollout was also checked for strikes; section 13 replaced it with statistics over all 1,000 episodes.
+
+## 13. Robustness and a stricter evaluation (20 Dec)
+
+Two independent reviews of this repository found gaps in the evaluation:
+
+- Nothing tested the policy outside its training conditions.
+- Falls were counted only before a termination, and the mjlab terminations fire on height first, so "0 falls" was close to true by construction.
+- The terminations were described wrongly ("end-effector off reference"; they are height checks).
+- Tracking error was not reported.
+- Strike numbers came from one rollout.
+
+Changes to `scripts/evaluate.py`, no retraining:
+
+- four robustness options (action delay, PD gains, tool mass, push strength), one at a time in the nominal mode;
+- terminations recorded instead of executed: the first one ends the episode for every metric, the simulation goes on to 10 s, and a fall is any non-foot body touching the floor within 10 s;
+- tracking error per body, strike statistics over all episodes, foot drift over time and the foot lift at the start.
+
+Raw outputs: `docs/eval/nominal.json`, `train.json`, `robustness/*.json`, `seeds/*.json`.
+
+| | Nominal | Training perturbations |
+|---|---|---|
+| Success (seed 0) | 99.8% | 98.8% |
+| Success over seeds 0–2, 3,000 episodes (95% Wilson interval) | 99.7% (99.47–99.86) | 98.7% (98.27–99.08) |
+| Falls in 10 s | 1 | 1 |
+| Pick-first strikes | 99.8% of 4,994 | 99.6% |
+| Downward pick speed at the strike, median (5th–95th percentile) | 9.9 (9.1–10.8) m/s | 9.9 (9.0–10.8) m/s |
+| Body tracking error, mean of 14 bodies | 11.4 cm | 11.5 cm |
+
+| Change | Success | Falls in 10 s |
+|---|---|---|
+| None | 99.8% | 1 |
+| Action delay 10 / 20 / 40 ms (constant, on every actuator command) | 98.5% / 50.1% / 0% | 1 / 280 / 1,000 |
+| PD stiffness and damping ×0.8 / ×1.2 | 43.9% / 53.3% | 0 / 19 |
+| Pickaxe 1.4 / 2.6 kg (geoms scaled alike, centre of mass unchanged) | 99.6% / 77.7% | 1 / 1 |
+| Pushes ×1 / ×2 / ×3 the training range | 98.9% / 96.2% / 75.3% | 0 / 13 / 171 |
+
+The falls column counts every episode with a non-foot floor contact in 10 s, so it includes a few that fell without a termination (3 in the ×3 row).
+
+- **A first robustness run** the same morning, with the older fall count, gave success rates within a few episodes of these. It reported 9 or fewer falls in every row, and I wrote "the failures are not falls". The stricter count shows that was true only for some rows.
+- **Changed PD gains or a heavier tool:** the swing loses its shape, the robot stays up. 20 of 1,249 terminated episodes fell.
+- **20 ms of delay or more, and 3× pushes:** the robot falls. Most terminated episodes fall (280 of 499 at 20 ms, 168 of 237 at 3× pushes). At 40 ms all 1,000 fall, 953 within 1 s of the termination.
+- **The exact motor model is the gap.** ±20% PD gains or 20 ms of delay halve the success rate; these are ordinary differences between simulation and hardware.
+- **Tracking error is largest at the wrists (17 cm) and the left ankle (20 cm).** These are mjlab's torso-relative errors; the torso itself is 12.7 cm from the reference in the world frame. Where they come from is in the third review round below.
+- **Decision:** publish the tables as they are and keep retraining for later, after the feet. A fine-tune with randomized gains, delay and tool mass is the planned fix, measured with the same tables before and after.
+
+**Third review round (20 Dec, evening).** Three more independent reviews, one per role (RL, simulation and evaluation, motion data), checked the numbers against the JSON. About 150 matched; these did not, or were not backed, and are fixed:
+
+- **Wrong frame of reference.** mjlab's tracking anchor is the torso, not the pelvis (`anchor_body_name = "torso_link"` in mjlab's G1 tracking config), and the per-body errors are relative to it. "Pelvis and torso within 4–5 cm" was true by construction. The README now says so and adds the world-frame torso error and the joint error.
+- **A circular feasibility check.** The first version of `scripts/reference_feasibility.py` fitted the grip axes on the robot's own rollout and then compared the reference with it, which favoured the robot, and I reported only the favourable direction. Now each data set gets its own best-fit axis. Result: in most frames the reference grips are as close to a rigid handle as the robot's real grip (median tilt 8.8° vs 10.2° in the right hand); around the strike they are not (95th percentile 43° vs 27°). The old claim "no rigid handle fits the animated hands" was too strong.
+- **What the wrist error is.** Mostly horizontal. The left wrist is worst at frames 66–68 (41 cm), where the reference left hand slides about 25 cm along the handle and the robot does not ("Where it stands", item 3). The right wrist is 17.6 cm above the reference on average in frames 60–89, where the swing-height rewards of section 6 ask for a higher swing. The joint errors are largest at the left shoulder, the left hip and the right knee. The reference is internally consistent: forward kinematics of its joint angles reproduces its body positions.
+- **The tool turns in the grip.** The oval handle was chosen after the round one rolled (section 2), but over a 20 s rollout it still turns through 71° in the left hand and 92° in the right. The pickaxe pose the task derives from the reference wrists, which the orientation rewards target, turns through 101° in the right hand. An option to remove that turn existed in the task code and was not used; it was deleted with the other unused options.
+- **Claims about the reference feet** (toe stance 18–24°, ankles static) are now computed by the script, not stated.
+- **Smaller fixes:** 168 (not 171) terminated episodes fell at 3× pushes; two foot numbers were mis-rounded; the success rules of section 4 were described inconsistently; README claimed that every reward term was evaluated before it was kept, which is not what this log shows.
 
 ---
 
@@ -165,13 +222,18 @@ One 20 s rollout (1,000 steps, ~9 loops) for what the table does not show: 0 res
 | Success | 74.6%¹ | 81.0%¹ | 99.5% / 98.5%² |
 | Strike side angle | 28° | 2.0° | 1.8°² |
 
-¹ V2 environment: random start frame, mass ×0.5–2. ² Fixed start frame 40, no mass randomization; nominal / training perturbations. The two protocols are not directly comparable.
+¹ V2 environment: random start frame, mass ×0.5–2. ² Fixed start frame 40, no mass randomization; nominal / training perturbations; the fork evaluation of section 12 (the current script gives 99.8% / 98.8%, section 13). The two protocols are not directly comparable.
 
 **Open problems, in the order I would work on them:**
-1. **Feet drift.** Over one 20 s rollout the ankles drift 21–23 cm from the reference, and the right foot's yaw is off by 11–30°. The loop-closure terms bring the body and the tool back, but not the feet. This is the first thing to fix: foot contact/slip terms, or a stance-phase foot lock.
-2. The left hand does not slide along the handle as in the reference (s ≈ 0 instead of −0.25 m at frame 60).
-3. The pickaxe centre at the top of the swing reaches 1.29–1.31 m against a 1.40 m target.
-4. "Strike" means pick-first ground contact, not material moved: there is no soil.
+1. **Feet** (measured 20 Dec over the 1,000 evaluation episodes, `docs/eval/nominal.json`). Two problems:
+   - The reference left foot stands on its toes for the whole cycle (heel raised, 18–24°). The robot steps at the start instead: it lifts the foot and sets it down flat, 30 cm from the reference at 0.2 s and 17 cm at 10 s.
+   - The right foot, flat in the reference, slides from 4 to 20 cm over 10 s.
+
+   An earlier rollout reported "21–23 cm drift"; it measured each ankle's move since 0.2 s, so it missed the step at the start. The world-frame foot terms and the foot-speed penalty are already in the task, but their kernels (3 cm, and 5 cm for loop closure) give practically no gradient at 15–30 cm, and the linear leg tracking term is torso-relative and weighted lightly. First decision: keep the toe stance or plant the left foot flat in the reference; then a stance-phase foot lock or a contact-consistency term that still pulls at that distance.
+2. **Sensitivity to the motor model** (section 13): randomize PD gains, action delay and tool mass in training.
+3. The left hand does not slide along the handle as in the reference (s ≈ 0 instead of −0.25 m at frame 60).
+4. The pickaxe centre at the top of the swing reaches 1.29–1.31 m against a 1.40 m target.
+5. "Strike" means pick-first ground contact, not material moved: there is no soil.
 
 ## What this taught me
 
