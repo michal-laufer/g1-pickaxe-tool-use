@@ -178,9 +178,20 @@ def reward_terms() -> dict[str, RewardTermCfg]:
 
   The order matters: some terms update per-step state of the motion command that
   later terms read in the same step (strike detection, swing apex, swing direction).
-  docs/decisions.md explains why each group exists.
+  It is therefore kept as trained, and the blocks below follow it; related terms can
+  appear in more than one block. docs/decisions.md explains why each block exists.
+
+  Reading the weights: mjlab multiplies every term by its weight and by the step
+  duration dt (0.02 s). Weights are not comparable across terms. The tracking terms
+  are in 0..1 and paid every step. Many task terms are distances in metres beyond a
+  limit (typically 0.01-0.1 m), active only in a few reference frames, or paid once
+  per strike or loop, so they need weights of 100-3000 to weigh as much.
+  "frame" / "frame_start..frame_end" are reference frames of the 106-frame cycle
+  (50 Hz); windows like 100..10 wrap around the cycle end. The main strike lands in
+  frames 100..10, the top of the swing is around frame 90, the loop starts at 40.
   """
   return {
+    # Motion tracking of the reference and basic regularization.
     "motion_global_root_pos": RewardTermCfg(
       func=tracking_mdp.motion_global_anchor_position_error_exp,
       weight=0.5,
@@ -226,6 +237,8 @@ def reward_terms() -> dict[str, RewardTermCfg]:
       weight=-10.0,
       params={"sensor_name": "self_collision", "force_threshold": 10.0},
     ),
+    # Holding the tool: grips on the handle, no hand losing contact, only the pick
+    # touching the ground.
     "pickaxe_held": RewardTermCfg(
       func=rewards.pickaxe_held,
       weight=1.0,
@@ -261,6 +274,8 @@ def reward_terms() -> dict[str, RewardTermCfg]:
       weight=-2.0,
       params={"command_name": "motion", "threshold": 0.05},
     ),
+    # Strike quality, paid once per strike: a strike is a pick-ground contact after
+    # >= 10 steps without one, inside the strike window.
     "pickaxe_strike_height": RewardTermCfg(
       func=rewards.pickaxe_strike_height,
       weight=5.0,
@@ -272,6 +287,7 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "frame_end": 10,
       },
     ),
+    # (m/s^2)^2, so a tiny weight: penalizes jerky lifting of the head.
     "pickaxe_head_vertical_acc": RewardTermCfg(
       func=rewards.pickaxe_head_vertical_acc,
       weight=-0.001,
@@ -316,6 +332,7 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "std": 0.25,
       },
     ),
+    # Arm and grip posture at key frames of the swing.
     "wrist_spacing_hold": RewardTermCfg(
       func=rewards.wrist_distance_target,
       weight=5.0,
@@ -386,6 +403,7 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "std": 0.05,
       },
     ),
+    # Pelvis kept on its reference position.
     "pelvis_pos": RewardTermCfg(
       func=rewards.body_ref_pos_exp,
       weight=5.0,
@@ -474,6 +492,7 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "sensor_name": "pickaxe_right_contact",
       },
     ),
+    # Swing height and a vertical downswing.
     "pickaxe_apex_low": RewardTermCfg(
       func=rewards.pickaxe_apex_below,
       weight=-50.0,
@@ -484,6 +503,7 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "limit": 1.635,
       },
     ),
+    # Metres above 1.5 m, paid once per swing: hence the large weight.
     "pickaxe_apex_gain": RewardTermCfg(
       func=rewards.pickaxe_apex_gain,
       weight=3000.0,
@@ -514,6 +534,7 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "limit": 1.16,
       },
     ),
+    # Leg tracking, stronger than the base tracking terms.
     "motion_leg_pos": RewardTermCfg(
       func=tracking_mdp.motion_relative_body_position_error_exp,
       weight=10.0,
@@ -578,6 +599,7 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "kind": "ori",
       },
     ),
+    # Left hand back along the body on the backswing (metres, a few frames only).
     "left_hand_back_close_f60": RewardTermCfg(
       func=rewards.body_back_and_close,
       weight=300.0,
@@ -599,6 +621,7 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "back_x": -0.3,
       },
     ),
+    # Strike in the robot's sagittal plane, not from the side.
     "strike_handle_sagittal": RewardTermCfg(
       func=rewards.pickaxe_strike_handle_sagittal,
       weight=10.0,
@@ -633,11 +656,13 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "scale_deg": 30.0,
       },
     ),
+    # Right hand stays at the handle's knob end: metres off the target, every step.
     "right_grip_end_dev": RewardTermCfg(
       func=rewards.right_grip_end_dev,
       weight=-1500.0,
       params={"command_name": "motion", "target": 0.1},
     ),
+    # Top of the swing: head and knob high, head not beside the robot's head.
     "pickaxe_head_high_f90_105": RewardTermCfg(
       func=rewards.pickaxe_head_above,
       weight=150.0,
@@ -663,6 +688,9 @@ def reward_terms() -> dict[str, RewardTermCfg]:
       weight=-100.0,
       params={"command_name": "motion", "frame_start": 90, "frame_end": 105},
     ),
+    # Strike along the world +Y axis (reference rotated, see decisions, section 9):
+    # handle and wrists on the axis, wrists inside the right knee, pick tip ahead of
+    # the pelvis. Metres beyond a margin, in frames around the strike.
     "handle_arrow_off": RewardTermCfg(
       func=rewards.handle_ends_arrow_off,
       weight=-100.0,
@@ -734,11 +762,16 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "margin": 0.02,
       },
     ),
+    # x dt = -200 per early termination, so the policy cannot escape a hard phase by
+    # resetting.
     "terminated": RewardTermCfg(
       func=envs_mdp.is_terminated,
       weight=-10000.0,
       params={},
     ),
+    # Left hand slides along the handle: toward the head on the backswing, back
+    # to the knob before the strike. Linear ramps give a gradient from far away;
+    # the bonuses sharpen the target; the last term stops it overshooting.
     "left_grip_head_end_f45_75": RewardTermCfg(
       func=rewards.left_grip_ramp,
       weight=800.0,
@@ -797,6 +830,8 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "frame_end": 75,
       },
     ),
+    # Right knee out to the side (every step); right arm and hand orientation around
+    # the strike.
     "rknee_out_off": RewardTermCfg(
       func=rewards.pickaxe_rknee_pelvis_x_off,
       weight=-300.0,
@@ -829,6 +864,7 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "frame_end": 10,
       },
     ),
+    # Smoother legs and waist (anti-tremor).
     "action_rate_legs_waist": RewardTermCfg(
       func=rewards.action_rate_l2_joints,
       weight=-4.0,
@@ -837,6 +873,8 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "joint_regex": ".*_(hip|knee|ankle)_.*|waist_.*",
       },
     ),
+    # Loop closure: at each loop end the robot and the tool are compared with the
+    # start frame (40). Paid once per loop, hence the large weights.
     "loop_body_pos": RewardTermCfg(
       func=rewards.loop_close_exp,
       weight=500.0,
@@ -872,6 +910,8 @@ def reward_terms() -> dict[str, RewardTermCfg]:
       weight=500.0,
       params={"command_name": "motion", "frame": 40, "part": "grips", "std": 0.03},
     ),
+    # World-frame tracking of pelvis, torso, feet and the tool's orientation, on top of
+    # the anchor-relative terms above.
     "world_body_pos": RewardTermCfg(
       func=rewards.body_world_pos_exp,
       weight=20.0,
@@ -900,11 +940,14 @@ def reward_terms() -> dict[str, RewardTermCfg]:
       weight=10.0,
       params={"command_name": "motion", "std": 0.2},
     ),
+    # Anti-tremor: pelvis and torso angular acceleration.
     "pelvis_torso_ang_acc": RewardTermCfg(
       func=rewards.body_ang_acc_l2,
       weight=-20.0,
       params={"command_name": "motion", "body_names": ("pelvis", "torso_link")},
     ),
+    # Pick speed just before contact, capped at 8 m/s; 0 for a strike if another
+    # pickaxe part touched the ground first.
     "pickaxe_strike_speed": RewardTermCfg(
       func=rewards.pickaxe_strike_speed_clean,
       weight=20.0,
@@ -918,6 +961,7 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "other_sensor_name": "pickaxe_other_ground_contact",
       },
     ),
+    # Feet in the world frame and no sliding.
     "left_foot_world": RewardTermCfg(
       func=rewards.body_world_pos_exp,
       weight=50.0,
@@ -941,6 +985,8 @@ def reward_terms() -> dict[str, RewardTermCfg]:
       weight=-2.0,
       params={"command_name": "motion"},
     ),
+    # Anti-tremor for the wrists and left arm; the reversal term penalizes only
+    # back-and-forth joint velocity, so the swing itself is not damped.
     "wrists_ang_acc": RewardTermCfg(
       func=rewards.body_ang_acc_l2,
       weight=-5.0,
@@ -969,6 +1015,8 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "frame_end": 85,
       },
     ),
+    # Top of the swing: pickaxe head behind the robot's head, pick above the chisel,
+    # pickaxe centre high and near its reference position.
     "iron_behind_head": RewardTermCfg(
       func=rewards.iron_ends_behind_head,
       weight=100.0,
@@ -1024,6 +1072,8 @@ def reward_terms() -> dict[str, RewardTermCfg]:
         "std": 3.0,
       },
     ),
+    # Wider loop-closure kernels for the tool (std 0.2 m / 1.0 rad): non-zero even
+    # far from the start pose.
     "loop_pickaxe_pos_wide": RewardTermCfg(
       func=rewards.loop_close_exp,
       weight=500.0,
@@ -1039,6 +1089,8 @@ def reward_terms() -> dict[str, RewardTermCfg]:
       weight=150.0,
       params={"command_name": "motion", "frame_start": 85, "frame_end": 97, "std": 0.1},
     ),
+    # Constant grip: the tool's angle in the right hand stays as at the start (added
+    # against the slip found on the mass ladder).
     "pickaxe_in_hand": RewardTermCfg(
       func=rewards.pickaxe_in_hand_exp,
       weight=50.0,
