@@ -23,12 +23,12 @@ Checkpoint 22472, 1,000 episodes of 10 s with the deterministic policy (action m
 
 | | Nominal | With training perturbations¹ |
 |---|---|---|
-| **Success** (10 s without termination, pickaxe touching both hands) | **99.8%** | **98.8%** |
-| Terminations (a wrist or an ankle more than 25 cm off the reference height) | 2 | 11 |
-| Falls in 10 s (any non-foot body on the floor) | 1 | 1 |
-| Tool lost (a hand without pickaxe contact for more than 10 steps) | 0 | 1 |
-| Main strikes per cycle | 1.06 | 1.06 |
-| Pick-first strikes (no other pickaxe part on the ground in the 10 steps before or at the strike) | 99.8% | 99.6% |
+| **Success** (10 s without termination or fall, pickaxe touching both hands) | **99.7%** | **98.8%** |
+| Terminations (a wrist or an ankle more than 25 cm off the reference height) | 3 | 12 |
+| Falls in 10 s (any non-foot body on the floor) | 0 | 3 |
+| Tool lost (a hand without pickaxe contact for more than 10 steps) | 0 | 0 |
+| Main strikes per strike window (reference frames 100–10, entered 5 times in 10 s) | 1.00 | 1.00 |
+| Pick-first strikes (no other pickaxe part on the ground in the 10 steps before or at the strike) | 99.8% | 99.7% |
 | Downward pick speed at the strike, median (5th–95th percentile) | 9.9 (9.1–10.8) m/s | 9.9 (9.0–10.8) m/s |
 | Strike side angle (handle vs. sagittal plane) | 1.8° | 2.3° |
 | Body tracking error, mean of 14 bodies | 11.4 cm | 11.5 cm |
@@ -39,20 +39,20 @@ Checkpoint 22472, 1,000 episodes of 10 s with the deterministic policy (action m
 
 | Seed | Nominal | With training perturbations |
 |---|---|---|
-| 0 (table above) | 99.8% (99.27–99.95) | 98.8% (97.91–99.31) |
-| 1 | 99.9% (99.44–99.98) | 98.8% (97.91–99.31) |
-| 2 | 99.5% (98.83–99.79) | 98.6% (97.66–99.16) |
-| All 3,000 episodes | 99.7% (99.47–99.86) | 98.7% (98.27–99.08) |
+| 0 (table above) | 99.7% (99.12–99.90) | 98.8% (97.91–99.31) |
+| 1 | 99.7% (99.12–99.90) | 98.2% (97.17–98.86) |
+| 2 | 99.2% (98.43–99.59) | 98.8% (97.91–99.31) |
+| All 3,000 episodes | 99.5% (99.22–99.72) | 98.6% (98.11–98.96) |
 
-The original evaluation in my working fork (same checkpoint and seed, an earlier version of the script) gave 99.5% / 98.5%; a repeat of it with the same seed gave 99.3% nominal, because GPU contact simulation is not bitwise deterministic. The intervals cover the sampling of episodes, not that run-to-run spread.
+GPU contact simulation is not bitwise deterministic, so a repeat with the same seed gives slightly different numbers. The previous run of these six evaluations (same checkpoint and seeds, in the history of `docs/eval/`) differed by up to 0.6 points (seed 1 with training perturbations: 98.8% → 98.2%). The original evaluation in my working fork (an earlier version of the script) gave 99.5% / 98.5%, and a same-seed repeat of it 99.3% nominal. The intervals cover the sampling of episodes, not that run-to-run spread.
 
 **Tracking error per body** (nominal, cm): pelvis 4.7, torso 4.0, hips 8.0 / 9.7, knees 14.8 / 11.6, ankles 19.6 / 9.2, shoulders 7.9 / 10.2, elbows 12.2 / 12.7, wrists 17.3 / 17.2 (left / right). This is mjlab's `error_body_pos` convention: the reference is moved to the robot torso's position and heading before comparing, so these are errors relative to the torso, and the torso's own value is its height error only. In the world frame the torso is 12.7 cm from the reference (15.2 cm with training perturbations); this includes the slow drift of the whole robot described under Known issue: feet. The joint error is 2.58 rad (L2 norm over the 29 joints, about 27° RMS per joint).
 
-Where the error is, from a 20 s recorded rollout ([`scripts/reference_feasibility.py`](scripts/reference_feasibility.py), [`docs/eval/reference_feasibility.json`](docs/eval/reference_feasibility.json)):
+Where the error is, from a 10 s recorded rollout with seed 0 ([`scripts/reference_feasibility.py`](scripts/reference_feasibility.py), [`docs/eval/reference_feasibility.json`](docs/eval/reference_feasibility.json)):
 
-- **Wrists, mostly horizontal.** The left wrist is worst at frames 66–68 (41 cm): on the backswing the reference left hand slides about 25 cm along the handle toward the head, and the robot keeps it near the knob (an open problem in the decision log). The right wrist is 17.6 cm above the reference on average in frames 60–89, the top of the swing, where the swing-height rewards (decision log, section 6) ask for a higher swing than the animation.
-- **Left leg.** Left ankle and knee are worst at frames 18–20 (38 and 29 cm). The reference left foot is on its toes; the robot steps (Known issue: feet).
-- **Joints.** The largest joint errors are the left shoulder (yaw 51°, pitch 44° RMS), the left hip (yaw 38°, roll 37°, offset by +26° and +28° on average) and the right knee (35°, −25° on average).
+- **Wrists, mostly horizontal.** The left wrist is worst at frames 65–67 (39 cm): on the backswing the reference left hand slides about 25 cm along the handle toward the head, and the robot keeps it near the knob (an open problem in the decision log). The right wrist is 17.2 cm above the reference on average in frames 60–89, the top of the swing, where the swing-height rewards (decision log, section 6) ask for a higher swing than the animation.
+- **Left leg.** Left ankle and knee are worst at frames 19–22 (40 and 30 cm). The reference left foot is on its toes; the robot steps (Known issue: feet).
+- **Joints.** The largest joint errors are the left shoulder (yaw 51°, pitch 45° RMS), the left elbow (37°), the left hip (yaw 37°, roll 35°, both offset by +25° on average) and the right knee (34°, −21° on average).
 - **The reference itself is consistent:** forward kinematics of its joint angles reproduces its body positions to within 0.001 mm.
 
 Training: 22,472 PPO iterations, ~2.6B environment steps, ~88 h on an RTX 4060 Laptop (8 GB), 4,800 parallel environments. The pickaxe mass went from 0.715 kg to 2.0 kg over the project.
@@ -63,16 +63,16 @@ The same protocol in the nominal mode, one change at a time (options of [`script
 
 | Change | Success | Falls in 10 s |
 |---|---|---|
-| None | 99.8% | 1 |
-| Action delay 10 / 20 / 40 ms | 98.5% / 50.1% / 0% | 1 / 280 / 1,000 |
-| PD stiffness and damping ×0.8 / ×1.2 | 43.9% / 53.3% | 0 / 19 |
-| Pickaxe 1.4 / 2.6 kg | 99.6% / 77.7% | 1 / 1 |
-| Pushes ×1 / ×2 / ×3 the training range | 98.9% / 96.2% / 75.3% | 0 / 13 / 171 |
+| None | 99.7% | 0 |
+| Action delay 10 / 20 / 40 ms | 98.2% / 50.5% / 0% | 5 / 281 / 999 |
+| PD stiffness and damping ×0.8 / ×1.2 | 45.5% / 51.1% | 0 / 16 |
+| Pickaxe 1.4 / 2.6 kg | 99.6% / 77.7% | 2 / 2 |
+| Pushes ×1 / ×2 / ×3 the training range | 99.3% / 96.4% / 75.0% | 0 / 17 / 189 |
 
 There are two kinds of failure:
 
-- **Changed PD gains or a heavier tool: the swing loses its shape, the robot stays up.** Of the 1,249 terminated episodes in those three rows, 20 fell within 10 s. 1,240 of the terminations are a wrist or an ankle 25 cm off the reference height.
-- **20 ms of delay or more, and 3× pushes: the robot falls.** Most terminated episodes fall (280 of 499 at 20 ms, 171 of 237 at 3× pushes). At 40 ms all 1,000 fall, 953 within 1 s of the termination.
+- **Changed PD gains or a heavier tool: the swing loses its shape, the robot stays up.** Of the 1,256 terminated episodes in those three rows, 18 fell within 10 s. 1,248 of the terminations are a wrist or an ankle 25 cm off the reference height.
+- **20 ms of delay or more, and 3× pushes: the robot falls.** Most terminated episodes fall (281 of 493 at 20 ms, 186 of 243 at 3× pushes). At 40 ms 999 of 1,000 fall, 954 within 1 s of the termination.
 
 The policy is tuned to the exact motor model: ±20% gains or 20 ms of delay, both ordinary differences between simulation and hardware, halve the success rate. Randomizing them in training is the next step after the feet.
 
@@ -80,7 +80,7 @@ The policy is tuned to the exact motor model: ±20% gains or 20 ms of delay, bot
 
 - **The tool is a free body.** Every ground impact is an impulse that can knock the pickaxe out of the hands or rotate it in the grip.
 - **The reference is human animation, not robot motion.** I kept it as the ideal (decision log, section 1), so the policy has to find a physically feasible version. Measured on the reference and on a recorded rollout with the same script ([`scripts/reference_feasibility.py`](scripts/reference_feasibility.py), [`docs/eval/reference_feasibility.json`](docs/eval/reference_feasibility.json)):
-  - *Grips.* For each wrist the best constant handle axis is fitted, separately for the reference and for the rollout. A rigid handle in a rigid grip would stay on it. Most of the time the reference is as close to that as the robot holding a real handle: median tilt 8.8° vs 10.2° in the right hand. Around the strike (frames 101–10, and 23–31 for the right hand) it is not: 95th percentile 43° vs 27° in the right hand, 26° vs 19° in the left.
+  - *Grips.* For each wrist the best constant handle axis is fitted, separately for the reference and for the rollout. A rigid handle in a rigid grip would stay on it. Most of the time the reference is as close to that as the robot holding a real handle: median tilt 8.8° vs 11.3° in the right hand. Around the strike (frames 101–10, and 23–31 for the right hand) it is not: 95th percentile 43° vs 27° in the right hand, 26° vs 20° in the left.
   - *The left hand slides* about 25 cm along the handle on the backswing.
   - *The left foot stands on its toes* (toe-down 18–24°) for the whole cycle, still to within 1.6 mm.
 
@@ -92,7 +92,7 @@ The policy is tuned to the exact motor model: ±20% gains or 20 ms of delay, bot
 | | |
 |---|---|
 | Robot | G1, 29 actuated joints; Dex3 fingers welded in a grip pose found by optimization against a 35 mm round handle (every finger segment touching, gaps under 4 mm); the final handle is a 35 × 26 mm oval, so the gap is larger across its flat side |
-| Tool | Free joint, 5 geoms: oval handle (35 × 26 mm, with torsional and rolling friction, chosen after a round handle rolled in the grip; it still turns: 71° / 92° range in the left / right hand over a 20 s rollout), knob, eye, pick, chisel; 2.0 kg |
+| Tool | Free joint, 5 geoms: oval handle (35 × 26 mm, with torsional and rolling friction, chosen after a round handle rolled in the grip; it still turns: 58° / 84° range in the left / right hand over a 10 s rollout), knob, eye, pick, chisel; 2.0 kg |
 | Observations | Actor 160-D (standard motion tracking, no tool); critic 301-D (+ 15-D pickaxe pose and velocity) |
 | Actions | 29 joint-position targets through a low-pass filter (α 0.75) |
 | Reward | 99 terms: motion tracking, strike events, swing height, grip, loop closure, anti-tremor ([`rewards.py`](src/g1_pickaxe/rewards.py), list in [`env_cfg.py`](src/g1_pickaxe/env_cfg.py)) |
@@ -105,12 +105,12 @@ How the task got here, including failed attempts and reverts: [`docs/decisions.m
 
 ## Known issue: feet (next step)
 
-The feet are the first thing I would fix. Horizontal distance of each ankle from the reference ankle, mean over the 998 evaluation episodes that reach 10 s (the reference ankles move at most 1.6 mm in the whole cycle):
+The feet are the first thing I would fix. Horizontal distance of each ankle from the reference ankle, mean over the 997 evaluation episodes that reach 10 s (the reference ankles move at most 1.6 mm in the whole cycle):
 
 | | 0.02 s | 0.2 s | 1 s | 2 s | 5 s | 10 s |
 |---|---|---|---|---|---|---|
-| Left ankle | 3.7 cm | 30.2 cm | 25.9 cm | 16.8 cm | 20.0 cm | 17.1 cm |
-| Right ankle | 4.2 cm | 4.7 cm | 4.0 cm | 8.9 cm | 13.0 cm | 19.7 cm |
+| Left ankle | 3.7 cm | 30.3 cm | 25.9 cm | 16.9 cm | 20.0 cm | 17.1 cm |
+| Right ankle | 4.2 cm | 4.8 cm | 4.0 cm | 8.8 cm | 13.0 cm | 19.7 cm |
 
 These are two different problems:
 

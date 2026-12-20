@@ -5,7 +5,7 @@ Output: OUT_DIR/traj.npz with qpos [T, nq] (robot + pickaxe free joint), done [T
 model. Both are enough to render or replay the motion with plain `mujoco`.
 
 Usage:
-  uv run python scripts/record.py CHECKPOINT OUT_DIR --motion-file REF.npz [--steps 1000]
+  uv run python scripts/record.py CHECKPOINT OUT_DIR --motion-file REF.npz [--steps 500]
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ def main() -> None:
   p.add_argument("checkpoint", type=Path)
   p.add_argument("out", type=Path)
   p.add_argument("--motion-file", required=True)
-  p.add_argument("--steps", type=int, default=1000)
+  p.add_argument("--steps", type=int, default=500)
   p.add_argument("--seed", type=int, default=0)
   a = p.parse_args()
   assert torch.cuda.is_available(), "CUDA torch required (uv sync --extra cu130)"

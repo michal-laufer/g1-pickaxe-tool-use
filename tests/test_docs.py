@@ -1,6 +1,7 @@
 """The numbers in README.md are the ones in docs/eval/*.json."""
 
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -51,6 +52,10 @@ def test_results_table(key):
   assert_in_readme(f"(any non-foot body on the floor) | {falls[0]} | {falls[1]} |")
   lost = [count(d["tool_lost_rate"]) for d in (nom, tr)]
   assert_in_readme(f"for more than 10 steps) | {lost[0]} | {lost[1]} |")
+  win = [f"{d['main_strikes_per_window']:.2f}" for d in (nom, tr)]
+  assert_in_readme(f"entered 5 times in 10 s) | {win[0]} | {win[1]} |")
+  clean = [pct(d["strike_clean_frac"]) for d in (nom, tr)]
+  assert_in_readme(f"before or at the strike) | {clean[0]} | {clean[1]} |")
   mean = [sum(d["error_body_pos_cm"].values()) / 14 for d in (nom, tr)]
   assert_in_readme(f"mean of 14 bodies | {mean[0]:.1f} cm | {mean[1]:.1f} cm |")
 
@@ -62,6 +67,25 @@ def test_seeds_table():
   ):
     label = "0 (table above)" if seed == 0 else str(seed)
     assert_in_readme(row([label, ci(load(a)), ci(load(b))]))
+
+
+def wilson(k: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
+  p, d = k / n, 1 + z * z / n
+  c, h = (
+    (p + z * z / (2 * n)) / d,
+    z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d,
+  )
+  return c - h, c + h
+
+
+def test_pooled_seeds_row():
+  cells = []
+  for mode in ("nominal", "train"):
+    names = (mode, f"seeds/{mode}_seed1", f"seeds/{mode}_seed2")
+    k = sum(round(load(n)["success_rate"] * 1000) for n in names)
+    lo, hi = wilson(k, 3000)
+    cells.append(f"{100 * k / 3000:.1f}% ({100 * lo:.2f}–{100 * hi:.2f})")
+  assert_in_readme(row(["All 3,000 episodes", *cells]))
 
 
 def test_per_body_error():
@@ -89,8 +113,36 @@ def test_robustness_table():
     assert_in_readme(row([label, succ, falls]))
 
 
+def fell_after_termination(d: dict) -> int:
+  return sum(
+    d[f"terminated_{k}"]
+    for k in ("fell_before", "then_fell_within_1s", "then_fell_later")
+  )
+
+
+def test_failure_counts():
+  rows = [load(f"robustness/{n}") for n in ("pd_x0.8", "pd_x1.2", "tool_2.6kg")]
+  terms = sum(sum(d["terminations"].values()) for d in rows)
+  fell = sum(fell_after_termination(d) for d in rows)
+  height = sum(d["terminations"]["ee_body_pos"] for d in rows)
+  assert_in_readme(
+    f"Of the {terms:,} terminated episodes in those three rows, {fell} fell"
+  )
+  assert_in_readme(f"{height:,} of the terminations")
+  d20, p3, d40 = (
+    load(f"robustness/{n}") for n in ("delay_20ms", "push_x3", "delay_40ms")
+  )
+  t20, t3 = (sum(d["terminations"].values()) for d in (d20, p3))
+  assert_in_readme(f"({fell_after_termination(d20)} of {t20} at 20 ms,")
+  assert_in_readme(f"{fell_after_termination(p3)} of {t3} at 3× pushes)")
+  assert_in_readme(f"At 40 ms {count(d40['fall_rate_10s'])} of 1,000 fall,")
+  assert_in_readme(f"{d40['terminated_then_fell_within_1s']} within 1 s")
+
+
 def test_feet_table():
-  p = load("nominal")["foot_drift_profile"]
+  nom = load("nominal")
+  assert_in_readme(f"mean over the {count(nom['survived_rate'])} evaluation episodes")
+  p = nom["foot_drift_profile"]
   for side in ("left", "right"):
     cells = [f"{100 * v:.1f} cm" for v in p[f"to_reference_{side}"]]
     assert_in_readme(row([f"{side.capitalize()} ankle", *cells]))

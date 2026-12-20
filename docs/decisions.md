@@ -179,26 +179,26 @@ Raw outputs: `docs/eval/nominal.json`, `train.json`, `robustness/*.json`, `seeds
 
 | | Nominal | Training perturbations |
 |---|---|---|
-| Success (seed 0) | 99.8% | 98.8% |
-| Success over seeds 0–2, 3,000 episodes (95% Wilson interval) | 99.7% (99.47–99.86) | 98.7% (98.27–99.08) |
-| Falls in 10 s | 1 | 1 |
-| Pick-first strikes | 99.8% of 4,994 | 99.6% |
+| Success (seed 0) | 99.7% | 98.8% |
+| Success over seeds 0–2, 3,000 episodes (95% Wilson interval) | 99.5% (99.22–99.72) | 98.6% (98.11–98.96) |
+| Falls in 10 s | 0 | 3 |
+| Pick-first strikes | 99.8% of 4,998 | 99.7% |
 | Downward pick speed at the strike, median (5th–95th percentile) | 9.9 (9.1–10.8) m/s | 9.9 (9.0–10.8) m/s |
 | Body tracking error, mean of 14 bodies | 11.4 cm | 11.5 cm |
 
 | Change | Success | Falls in 10 s |
 |---|---|---|
-| None | 99.8% | 1 |
-| Action delay 10 / 20 / 40 ms (constant, on every actuator command) | 98.5% / 50.1% / 0% | 1 / 280 / 1,000 |
-| PD stiffness and damping ×0.8 / ×1.2 | 43.9% / 53.3% | 0 / 19 |
-| Pickaxe 1.4 / 2.6 kg (geoms scaled alike, centre of mass unchanged) | 99.6% / 77.7% | 1 / 1 |
-| Pushes ×1 / ×2 / ×3 the training range | 98.9% / 96.2% / 75.3% | 0 / 13 / 171 |
+| None | 99.7% | 0 |
+| Action delay 10 / 20 / 40 ms (constant, on every actuator command) | 98.2% / 50.5% / 0% | 5 / 281 / 999 |
+| PD stiffness and damping ×0.8 / ×1.2 | 45.5% / 51.1% | 0 / 16 |
+| Pickaxe 1.4 / 2.6 kg (geoms scaled alike, centre of mass unchanged) | 99.6% / 77.7% | 2 / 2 |
+| Pushes ×1 / ×2 / ×3 the training range | 99.3% / 96.4% / 75.0% | 0 / 17 / 189 |
 
 The falls column counts every episode with a non-foot floor contact in 10 s, so it includes a few that fell without a termination (3 in the ×3 row).
 
 - **A first robustness run** the same morning, with the older fall count, gave success rates within a few episodes of these. It reported 9 or fewer falls in every row, and I wrote "the failures are not falls". The stricter count shows that was true only for some rows.
-- **Changed PD gains or a heavier tool:** the swing loses its shape, the robot stays up. 20 of 1,249 terminated episodes fell.
-- **20 ms of delay or more, and 3× pushes:** the robot falls. Most terminated episodes fall (280 of 499 at 20 ms, 168 of 237 at 3× pushes). At 40 ms all 1,000 fall, 953 within 1 s of the termination.
+- **Changed PD gains or a heavier tool:** the swing loses its shape, the robot stays up. 18 of 1,256 terminated episodes fell.
+- **20 ms of delay or more, and 3× pushes:** the robot falls. Most terminated episodes fall (281 of 493 at 20 ms, 186 of 243 at 3× pushes). At 40 ms 999 of 1,000 fall, 954 within 1 s of the termination.
 - **The exact motor model is the gap.** ±20% PD gains or 20 ms of delay halve the success rate; these are ordinary differences between simulation and hardware.
 - **Tracking error is largest at the wrists (17 cm) and the left ankle (20 cm).** These are mjlab's torso-relative errors; the torso itself is 12.7 cm from the reference in the world frame. Where they come from is in the third review round below.
 - **Decision:** publish the tables as they are and keep retraining for later, after the feet. A fine-tune with randomized gains, delay and tool mass is the planned fix, measured with the same tables before and after.
@@ -206,11 +206,13 @@ The falls column counts every episode with a non-foot floor contact in 10 s, so 
 **Third review round (20 Dec, evening).** Three more independent reviews, one per role (RL, simulation and evaluation, motion data), checked the numbers against the JSON. About 150 matched; these did not, or were not backed, and are fixed:
 
 - **Wrong frame of reference.** mjlab's tracking anchor is the torso, not the pelvis (`anchor_body_name = "torso_link"` in mjlab's G1 tracking config), and the per-body errors are relative to it. "Pelvis and torso within 4–5 cm" was true by construction. The README now says so and adds the world-frame torso error and the joint error.
-- **A circular feasibility check.** The first version of `scripts/reference_feasibility.py` fitted the grip axes on the robot's own rollout and then compared the reference with it, which favoured the robot, and I reported only the favourable direction. Now each data set gets its own best-fit axis. Result: in most frames the reference grips are as close to a rigid handle as the robot's real grip (median tilt 8.8° vs 10.2° in the right hand); around the strike they are not (95th percentile 43° vs 27°). The old claim "no rigid handle fits the animated hands" was too strong.
-- **What the wrist error is.** Mostly horizontal. The left wrist is worst at frames 66–68 (41 cm), where the reference left hand slides about 25 cm along the handle and the robot does not ("Where it stands", item 3). The right wrist is 17.6 cm above the reference on average in frames 60–89, where the swing-height rewards of section 6 ask for a higher swing. The joint errors are largest at the left shoulder, the left hip and the right knee. The reference is internally consistent: forward kinematics of its joint angles reproduces its body positions.
-- **The tool turns in the grip.** The oval handle was chosen after the round one rolled (section 2), but over a 20 s rollout it still turns through 71° in the left hand and 92° in the right. The pickaxe pose the task derives from the reference wrists, which the orientation rewards target, turns through 101° in the right hand. An option to remove that turn existed in the task code and was not used; it was deleted with the other unused options.
+- **A circular feasibility check.** The first version of `scripts/reference_feasibility.py` fitted the grip axes on the robot's own rollout and then compared the reference with it, which favoured the robot, and I reported only the favourable direction. Now each data set gets its own best-fit axis. Result: in most frames the reference grips are as close to a rigid handle as the robot's real grip (median tilt 8.8° vs 11.3° in the right hand); around the strike they are not (95th percentile 43° vs 27°). The old claim "no rigid handle fits the animated hands" was too strong.
+- **What the wrist error is.** Mostly horizontal. The left wrist is worst at frames 65–67 (39 cm), where the reference left hand slides about 25 cm along the handle and the robot does not ("Where it stands", item 3). The right wrist is 17.2 cm above the reference on average in frames 60–89, where the swing-height rewards of section 6 ask for a higher swing. The joint errors are largest at the left shoulder, the left hip and the right knee. The reference is internally consistent: forward kinematics of its joint angles reproduces its body positions.
+- **The tool turns in the grip.** The oval handle was chosen after the round one rolled (section 2), but over a 10 s rollout it still turns through 58° in the left hand and 84° in the right. The pickaxe pose the task derives from the reference wrists, which the orientation rewards target, turns through 101° in the right hand. An option to remove that turn existed in the task code and was not used; it was deleted with the other unused options.
 - **Claims about the reference feet** (toe stance 18–24°, ankles static) are now computed by the script, not stated.
-- **Smaller fixes:** 168 (not 171) terminated episodes fell at 3× pushes; two foot numbers were mis-rounded; the success rules of section 4 were described inconsistently; README claimed that every reward term was evaluated before it was kept, which is not what this log shows.
+- **Smaller fixes:** 168 (not 171) terminated episodes fell at 3× pushes in that run; two foot numbers were mis-rounded; the success rules of section 4 were described inconsistently; README claimed that every reward term was evaluated before it was kept, which is not what this log shows.
+
+**Final re-run (20 Dec, night).** After the fixes above were committed (`226a9a1`), all 16 evaluations were run again on that clean commit; each JSON now records the commit, the checkpoint hash, the package versions and the GPU. Two definitions changed with it: success also requires no fall in 10 s (it made a difference only at 3× pushes, 3 episodes), and strikes are counted per strike window instead of per cycle (1.00, where the old 1.06 per cycle came from 10 s holding 4.7 cycles but 5 strike windows). The rest moved by run-to-run GPU non-determinism: nominal success 99.8% → 99.7%, the largest change 0.6 points (seed 1 with training perturbations). The feasibility numbers now come from a 10 s rollout with seed 0, the evaluation horizon, instead of an unseeded 20 s one; the grip and tracking figures moved by a few degrees or centimetres, the conclusions did not.
 
 ---
 
@@ -222,11 +224,11 @@ The falls column counts every episode with a non-foot floor contact in 10 s, so 
 | Success | 74.6%¹ | 81.0%¹ | 99.5% / 98.5%² |
 | Strike side angle | 28° | 2.0° | 1.8°² |
 
-¹ V2 environment: random start frame, mass ×0.5–2. ² Fixed start frame 40, no mass randomization; nominal / training perturbations; the fork evaluation of section 12 (the current script gives 99.8% / 98.8%, section 13). The two protocols are not directly comparable.
+¹ V2 environment: random start frame, mass ×0.5–2. ² Fixed start frame 40, no mass randomization; nominal / training perturbations; the fork evaluation of section 12 (the current script gives 99.7% / 98.8%, section 13). The two protocols are not directly comparable.
 
 **Open problems, in the order I would work on them:**
-1. **Feet** (measured 20 Dec over the 1,000 evaluation episodes, `docs/eval/nominal.json`). Two problems:
-   - The reference left foot stands on its toes for the whole cycle (heel raised, 18–24°). The robot steps at the start instead: it lifts the foot and sets it down flat, 30 cm from the reference at 0.2 s and 17 cm at 10 s.
+1. **Feet** (measured 20 Dec over the 997 evaluation episodes that reach 10 s, `docs/eval/nominal.json`). Two problems:
+   - The reference left foot stands on its toes for the whole cycle (heel raised, 18–24°). The robot steps at the start instead: it lifts the foot (6.3 cm on average in the first 0.5 s) and is 30 cm from the reference at 0.2 s and 17 cm at 10 s.
    - The right foot, flat in the reference, slides from 4 to 20 cm over 10 s.
 
    An earlier rollout reported "21–23 cm drift"; it measured each ankle's move since 0.2 s, so it missed the step at the start. The world-frame foot terms and the foot-speed penalty are already in the task, but their kernels (3 cm, and 5 cm for loop closure) give practically no gradient at 15–30 cm, and the linear leg tracking term is torso-relative and weighted lightly. First decision: keep the toe stance or plant the left foot flat in the reference; then a stance-phase foot lock or a contact-consistency term that still pulls at that distance.
