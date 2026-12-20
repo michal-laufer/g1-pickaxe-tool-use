@@ -7,12 +7,18 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Headless runner: mujoco needs an EGL context to export Renderer, which
+    # mjlab references at import time.
+    env:
+      MUJOCO_GL: egl
+      PYOPENGL_PLATFORM: egl
     strategy:
       fail-fast: false
       matrix:
         python: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends libegl1 libgl1
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
