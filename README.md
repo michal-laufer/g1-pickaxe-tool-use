@@ -1,5 +1,7 @@
 # G1 pickaxe: contact-rich tool use with a free-body tool
 
+[![CI](https://github.com/michal-laufer/g1-pickaxe-tool-use/actions/workflows/ci.yml/badge.svg)](https://github.com/michal-laufer/g1-pickaxe-tool-use/actions/workflows/ci.yml)
+
 A Unitree G1 humanoid with Dex3 hands swings a **2 kg free-body pickaxe** in a looped strike cycle. Only finger contacts hold the tool; nothing attaches it to the hands. The policy is trained with PPO in [mjlab](https://github.com/mujocolab/mjlab) (MuJoCo Warp), on one 8 GB laptop GPU.
 
 <p align="center"><img src="docs/media/g1_pickaxe_22472.gif" width="720" alt="Unitree G1 with Dex3 hands swinging a 2 kg pickaxe in simulation"></p>
