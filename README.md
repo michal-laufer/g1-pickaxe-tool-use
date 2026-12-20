@@ -158,6 +158,12 @@ The working method was to let the assistant move fast and never trust a result w
 
 Requires an NVIDIA GPU with CUDA 13 drivers and [uv](https://docs.astral.sh/uv/).
 
+On Linux, the mujoco 3.11.0 wheel's bundled plugins do not find `libmujoco.so` on their own; add the package directory to the library path (the CI does the same):
+
+```bash
+export LD_LIBRARY_PATH="$(uv run --no-sync python -c 'import importlib.util, os; print(os.path.dirname(importlib.util.find_spec("mujoco").origin))')"
+```
+
 ```bash
 uv sync --extra cu130          # CUDA torch; plain `uv sync` installs CPU torch
 uv run pytest                  # config, asset, logic and README-vs-JSON checks, no GPU needed

@@ -8,6 +8,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python: ["3.12", "3.13"]
     steps:
@@ -19,6 +20,12 @@ jobs:
       # CPU torch: the tests only build configs and compile the MuJoCo models,
       # no simulation runs here.
       - run: uv sync --locked --extra cpu
+      # mujoco 3.11.0 Linux wheels: the bundled plugins carry a build-machine
+      # RUNPATH and cannot find libmujoco.so next to them.
+      - run: >-
+          echo "LD_LIBRARY_PATH=$(uv run --no-sync python -c
+          'import importlib.util, os; print(os.path.dirname(importlib.util.find_spec("mujoco").origin))')"
+          >> "$GITHUB_ENV"
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync pytest -q
