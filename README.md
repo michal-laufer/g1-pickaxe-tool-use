@@ -2,6 +2,10 @@
 
 A Unitree G1 humanoid with Dex3 hands swings a **2 kg free-body pickaxe** in a looped strike cycle. Only finger contacts hold the tool; nothing attaches it to the hands. The policy is trained with PPO in [mjlab](https://github.com/mujocolab/mjlab) (MuJoCo Warp), on one 8 GB laptop GPU.
 
+<p align="center"><img src="docs/media/g1_pickaxe_22472.gif" width="720" alt="Unitree G1 with Dex3 hands swinging a 2 kg pickaxe in simulation"></p>
+
+<p align="center"><sub>Checkpoint 22472, 2 kg pickaxe, two loops of the cycle (real time). Diagnostic overlay: foot lines, aim lines for pelvis, head, forearms and right knee, a red marker at each strike, and the step / reference-frame counter.</sub></p>
+
 **Video, interactive 3D replay and write-up:** https://michal-laufer.github.io/pickaxe/
 
 This repository holds the task: environment, rewards, robot and tool assets, evaluation, and the decision log. It is packaged as an mjlab task plugin, so `train`, `play` and `list-envs` see it as a built-in task.
